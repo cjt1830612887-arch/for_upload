@@ -1,95 +1,130 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kids Group Photo Gallery</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js"></script>
-    <script>
-        // Cloudinary 配置（你后续换成自己的）
-        const CLOUD_NAME = "djbkutepa";
-        const UPLOAD_PRESET = "i51bsfnx";
-        // 简单登录密码（可自己改）
-        const GROUP_PASSWORD = "kids2025";
-    </script>
-    <style>
-        .grid-item { width: 30%; margin-bottom: 16px; }
-        @media (max-width:640px) { .grid-item { width: 45%; } }
-        .grid-item img { width:100%; border-radius:8px; object-fit:cover; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小组图片画廊</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js"></script>
+  <script>
+    // 🔥 你的专属配置（已填好！不用改）
+    const CLOUD_NAME = "djbkutepa";
+    const UPLOAD_PRESET = "i51bsfnx";
+    const GROUP_PASSWORD = "kids2025";
+  </script>
+  <style>
+    .grid-item { width: 30%; margin-bottom: 16px; position: relative; }
+    @media (max-width:640px) { .grid-item { width: 45%; } }
+    .grid-item img { width:100%; border-radius:8px; object-fit:cover; }
+    .name-tag { position: absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.6); color:white; padding:4px; font-size:12px; border-bottom-left-radius:8px; border-bottom-right-radius:8px; }
+    .delete-btn { position: absolute; top:4px; right:4px; background:red; color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer; font-weight:bold; }
+  </style>
 </head>
-<body class="bg-slate-50 min-h-screen p-4">
-<div class="max-w-5xl mx-auto" id="app">
+<body class="bg-blue-50 min-h-screen p-4">
+  <div class="max-w-5xl mx-auto" id="app">
     <!-- 登录界面 -->
-    <div id="login" class="bg-white p-8 rounded-xl shadow max-w-sm mx-auto mt-20">
-        <h2 class="text-xl font-bold mb-4 text-center">Group Login</h2>
-        <input type="password" id="pwd" placeholder="Enter group password" class="w-full border p-2 rounded mb-4">
-        <button onclick="login()" class="w-full bg-blue-500 text-white py-2 rounded">Enter</button>
+    <div id="login" class="bg-white p-8 rounded-xl shadow-lg max-w-sm mx-auto mt-20">
+      <h2 class="text-xl font-bold mb-4 text-center">🔐 小组登录</h2>
+      <input type="password" id="pwd" placeholder="输入小组密码" class="w-full border p-3 rounded mb-4">
+      <button onclick="login()" class="w-full bg-blue-500 text-white py-3 rounded">进入画廊</button>
     </div>
 
-    <!-- 主界面（默认隐藏） -->
+    <!-- 主界面 -->
     <div id="main" class="hidden">
-        <div class="flex justify-between items-center mb-6">
-            <h1 class="text-2xl font-bold">Our Group Gallery</h1>
-            <label class="bg-green-500 text-white px-4 py-2 rounded cursor-pointer">
-                + Upload Photo
-                <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="uploadImage()">
-            </label>
+      <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+        <h1 class="text-2xl font-bold text-blue-700">📸 我们的小组作品</h1>
+        <div class="flex gap-2">
+          <input type="text" id="userName" placeholder="输入你的名字" class="border p-2 rounded w-40">
+          <label class="bg-green-500 text-white px-4 py-2 rounded cursor-pointer">
+            📤 上传照片
+            <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="uploadImage()">
+          </label>
         </div>
+      </div>
 
-        <!-- 瀑布流画廊 -->
-        <div id="gallery" class="grid relative"></div>
+      <!-- 瀑布流画廊 -->
+      <div id="gallery" class="grid relative"></div>
     </div>
-</div>
+  </div>
 
-<script>
+  <script>
+    // 本地存储键名
+    const STORAGE_KEY = "kids_gallery_images";
+
     // 登录
     function login() {
-        const val = document.getElementById('pwd').value;
-        if(val === GROUP_PASSWORD) {
-            document.getElementById('login').classList.add('hidden');
-            document.getElementById('main').classList.remove('hidden');
-            loadGallery();
-        } else {
-            alert('Wrong password');
-        }
+      const val = document.getElementById('pwd').value;
+      if(val === GROUP_PASSWORD) {
+        document.getElementById('login').classList.add('hidden');
+        document.getElementById('main').classList.remove('hidden');
+        loadGallery(); // 登录后加载保存的图片
+      } else {
+        alert('密码错误');
+      }
     }
 
-    // 上传图片到 Cloudinary
+    // 上传图片
     async function uploadImage() {
-        const file = document.getElementById('fileInput').files[0];
-        if(!file) return;
+      const file = document.getElementById('fileInput').files[0];
+      const name = document.getElementById('userName').value.trim();
+      if(!file) { alert('请选择图片'); return; }
+      if(!name) { alert('请输入你的名字'); return; }
 
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('upload_preset', UPLOAD_PRESET);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', UPLOAD_PRESET);
 
+      try {
         const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
-            method: 'POST',
-            body: formData
+          method: 'POST', body: formData
         });
         const data = await res.json();
-        addImageToGallery(data.secure_url);
+        // 保存图片 + 名字
+        saveImage(data.secure_url, name);
+        document.getElementById('userName').value = '';
+        alert('上传成功！');
+      } catch (e) {
+        alert('上传失败');
+      }
     }
 
-    // 加入画廊
-    function addImageToGallery(url) {
-        const gallery = document.getElementById('gallery');
+    // 保存图片到本地存储（持久化！重登不消失）
+    function saveImage(url, name) {
+      let list = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      list.push({ url, name });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      loadGallery();
+    }
+
+    // 加载所有图片
+    function loadGallery() {
+      const gallery = document.getElementById('gallery');
+      gallery.innerHTML = '';
+      let list = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      
+      list.forEach((item, index) => {
         const div = document.createElement('div');
         div.className = 'grid-item';
-        div.innerHTML = `<img src="${url}" loading="lazy">`;
+        div.innerHTML = `
+          <img src="${item.url}" loading="lazy">
+          <div class="name-tag">${item.name}</div>
+          <button class="delete-btn" onclick="deleteImage(${index})">×</button>
+        `;
         gallery.appendChild(div);
+      });
 
-        // 刷新瀑布流
-        new Masonry(gallery, { itemSelector: '.grid-item' });
+      // 刷新瀑布流
+      new Masonry(gallery, { itemSelector: '.grid-item' });
     }
 
-    // 加载已有图片（这里可以手动加展示图）
-    function loadGallery() {
-        const gallery = document.getElementById('gallery');
-        new Masonry(gallery, { itemSelector: '.grid-item' });
+    // 删除图片
+    function deleteImage(index) {
+      if(!confirm('确定要删除这张图片吗？')) return;
+      let list = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      list.splice(index, 1);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      loadGallery();
     }
-</script>
+  </script>
 </body>
 </html>
